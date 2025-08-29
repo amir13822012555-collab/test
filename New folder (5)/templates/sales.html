@@ -42,7 +42,7 @@
                     {% for sale in sales %}
                     <tr>
                         <td>
-                            <small>{{ sale.date.strftime('%Y-%m-%d %H:%M') }}</small>
+                            <small>{{ sale.date|jformat('%Y/%m/%d %H:%M') }}</small>
                         </td>
                         <td>
                             <strong>{{ sale.product.name }}</strong>

@@ -41,7 +41,7 @@
                             </tr>
                             <tr>
                                 <td><strong>تاریخ سفارش:</strong></td>
-                                <td>{{ order.created_at.strftime('%Y/%m/%d %H:%M') }}</td>
+                                <td>{{ order.created_at|jformat('%Y/%m/%d %H:%M') }}</td>
                             </tr>
                             <tr>
                                 <td><strong>وضعیت:</strong></td>
@@ -81,7 +81,7 @@
                             </tr>
                             <tr>
                                 <td><strong>آخرین بروزرسانی:</strong></td>
-                                <td>{{ order.updated_at.strftime('%Y/%m/%d %H:%M') }}</td>
+                                <td>{{ order.updated_at|jformat('%Y/%m/%d %H:%M') }}</td>
                             </tr>
                         </table>
                     </div>

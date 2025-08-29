@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
+from persiantools.jdatetime import JalaliDateTime
 import json
 from decimal import Decimal
 
@@ -74,6 +75,24 @@ def abs_filter(value):
     """Custom filter for absolute value"""
     return abs(value)
 
+@app.template_filter('jformat')
+def jformat_filter(value, fmt='%Y/%m/%d %H:%M'):
+    """Format a Gregorian datetime/date as Jalali (Shamsi) string using system local time.
+    Usage in templates: {{ obj.created_at|jformat('%Y/%m/%d %H:%M') }}
+    """
+    if not value:
+        return ''
+    try:
+        if isinstance(value, datetime):
+            jdt = JalaliDateTime.from_gregorian(datetime=value)
+        elif isinstance(value, date):
+            jdt = JalaliDateTime.from_gregorian(date=value)
+        else:
+            return str(value)
+        return jdt.strftime(fmt)
+    except Exception:
+        return ''
+
 @app.template_filter('convert_to_grams')
 def convert_to_grams_filter(amount, unit):
     """Custom filter for converting amount to grams"""
@@ -93,7 +112,7 @@ class RawMaterial(db.Model):
     current_stock = db.Column(db.Float, nullable=False)  # stored in grams
     unit_cost = db.Column(db.Float, nullable=False)  # cost per gram
     display_unit = db.Column(db.String(20), default='gram')  # unit for display
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
     
     @property
     def display_stock(self):
@@ -116,14 +135,14 @@ class Product(db.Model):
     price = db.Column(db.Float, nullable=False)
     recipe = db.Column(db.Text, nullable=False)  # JSON string of ingredients
     deleted = db.Column(db.Boolean, default=False)  # Soft delete flag
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
 
 class Sale(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False)
     quantity = db.Column(db.Integer, nullable=False)
     total_price = db.Column(db.Float, nullable=False)
-    date = db.Column(db.DateTime, default=datetime.utcnow)
+    date = db.Column(db.DateTime, default=datetime.now)
     product = db.relationship('Product', backref=db.backref('sales', lazy=True))
 
 class Order(db.Model):
@@ -134,8 +153,8 @@ class Order(db.Model):
     total_amount = db.Column(db.Float, nullable=False, default=0)
     status = db.Column(db.String(20), default='preparing')  # preparing, delivered, cancelled
     notes = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     
     # Relationship to order items
     items = db.relationship('OrderItem', backref='order', lazy=True, cascade='all, delete-orphan')
@@ -156,14 +175,14 @@ class OverheadCost(db.Model):
     name = db.Column(db.String(100), nullable=False)
     amount = db.Column(db.Float, nullable=False)
     period = db.Column(db.String(20), default='monthly')  # monthly, daily
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
 
 class StockMovement(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     material_id = db.Column(db.Integer, db.ForeignKey('raw_material.id'), nullable=False)
     quantity = db.Column(db.Float, nullable=False)  # positive for addition, negative for consumption
     movement_type = db.Column(db.String(20), nullable=False)  # 'purchase', 'consumption'
-    date = db.Column(db.DateTime, default=datetime.utcnow)
+    date = db.Column(db.DateTime, default=datetime.now)
     material = db.relationship('RawMaterial', backref=db.backref('movements', lazy=True))
 
 # Routes
@@ -531,7 +550,7 @@ def update_order_status(order_id):
     
     if new_status in ['preparing', 'delivered', 'cancelled']:
         order.status = new_status
-        order.updated_at = datetime.utcnow()
+        order.updated_at = datetime.now()
         db.session.commit()
         flash(f'وضعیت سفارش به "{get_status_display_name(new_status)}" تغییر یافت!', 'success')
     

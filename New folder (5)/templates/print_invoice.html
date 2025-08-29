@@ -254,11 +254,11 @@
         <div class="info-section">
             <div class="info-item">
                 <span class="info-label">تاریخ:</span>
-                <span class="info-value datetime">{{ order.created_at.strftime('%Y/%m/%d') }}</span>
+                <span class="info-value datetime">{{ order.created_at|jformat('%Y/%m/%d') }}</span>
             </div>
             <div class="info-item">
                 <span class="info-label">ساعت:</span>
-                <span class="info-value datetime">{{ order.created_at.strftime('%H:%M') }}</span>
+                <span class="info-value datetime">{{ order.created_at|jformat('%H:%M') }}</span>
             </div>
             {% if order.customer_name %}
             <div class="info-item">
@@ -335,7 +335,7 @@
         <!-- Footer -->
         <div class="footer">
             <p>با تشکر از انتخاب شما</p>
-            <p class="datetime">{{ order.updated_at.strftime('%Y/%m/%d %H:%M') }}</p>
+            <p class="datetime">{{ order.updated_at|jformat('%Y/%m/%d %H:%M') }}</p>
         </div>
     </div>
 
