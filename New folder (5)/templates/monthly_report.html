@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+
+{% block title %}گزارش ماهانه - سیستم مدیریت کافه{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>
+                <i class="fas fa-calendar-alt me-2"></i>گزارش ماهانه
+            </h1>
+            <div>
+                <a href="{{ url_for('reports') }}" class="btn btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-right me-2"></i>بازگشت به گزارشات
+                </a>
+                <button type="button" class="btn btn-success" onclick="window.print()">
+                    <i class="fas fa-print me-2"></i>چاپ گزارش
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Month Selector -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-8">
+                        <label for="month" class="form-label">انتخاب ماه</label>
+                        <input type="month" class="form-control" id="month" name="month" 
+                               value="{{ month.strftime('%Y-%m') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-search me-2"></i>نمایش گزارش
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Financial Summary -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="fas fa-dollar-sign fa-2x mb-2"></i>
+                <h4>{{ "{:,.0f}".format(total_sales) }} تومان</h4>
+                <p class="mb-0">کل فروش ماه</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="fas fa-coins fa-2x mb-2"></i>
+                <h4>{{ "{:,.0f}".format(material_costs) }} تومان</h4>
+                <p class="mb-0">هزینه مواد اولیه</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="fas fa-building fa-2x mb-2"></i>
+                <h4>{{ "{:,.0f}".format(overhead_costs) }} تومان</h4>
+                <p class="mb-0">هزینه‌های عملیاتی</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card {{ 'stats-card' if profit > 0 else 'stats-card-danger' }}">
+            <div class="card-body text-center">
+                <i class="fas fa-chart-line fa-2x mb-2"></i>
+                <h4>{{ "{:,.0f}".format(profit) }} تومان</h4>
+                <p class="mb-0">{{ 'سود خالص' if profit > 0 else 'زیان خالص' }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Profit/Loss Analysis -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>توزیع هزینه‌ها
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="costDistributionChart" width="400" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-percentage me-2"></i>تحلیل سودآوری
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6">
+                        <h6>درصد سود:</h6>
+                        <h3 class="text-{{ 'success' if profit > 0 else 'danger' }}">
+                            {{ "%.1f"|format((profit / total_sales * 100) if total_sales > 0 else 0) }}%
+                        </h3>
+                    </div>
+                    <div class="col-6">
+                        <h6>نسبت هزینه:</h6>
+                        <h3 class="text-warning">
+                            {{ "%.1f"|format((total_costs / total_sales * 100) if total_sales > 0 else 0) }}%
+                        </h3>
+                    </div>
+                </div>
+                <div class="progress mt-3">
+                    <div class="progress-bar bg-success" style="width: {{ (profit / total_sales * 100) if total_sales > 0 else 0 }}%">
+                        <small>سود</small>
+                    </div>
+                    <div class="progress-bar bg-warning" style="width: {{ (material_costs / total_sales * 100) if total_sales > 0 else 0 }}%">
+                        <small>مواد</small>
+                    </div>
+                    <div class="progress-bar bg-info" style="width: {{ (overhead_costs / total_sales * 100) if total_sales > 0 else 0 }}%">
+                        <small>عملیاتی</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Material Consumption Details -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>جزئیات سفارشات ماه
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if monthly_orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>تاریخ</th>
+                                <th>شماره فاکتور</th>
+                                <th>مشتری</th>
+                                <th>تعداد محصولات</th>
+                                <th>مبلغ کل</th>
+                                <th>وضعیت</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in monthly_orders %}
+                            <tr>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td><strong>{{ order.invoice_number }}</strong></td>
+                                <td>
+                                    {% if order.customer_name %}
+                                        {{ order.customer_name }}
+                                    {% else %}
+                                        <span class="text-muted">بدون نام</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% set item_count = 0 %}
+                                    {% for item in order.items %}
+                                        {% set item_count = item_count + item.quantity %}
+                                    {% endfor %}
+                                    <span class="badge bg-primary">{{ item_count }}</span>
+                                </td>
+                                <td>{{ "{:,.0f}".format(order.total_amount) }} تومان</td>
+                                <td>
+                                    {% if order.status == 'preparing' %}
+                                        <span class="badge bg-warning">در حال آماده‌سازی</span>
+                                    {% elif order.status == 'delivered' %}
+                                        <span class="badge bg-success">تحویل داده شد</span>
+                                    {% elif order.status == 'cancelled' %}
+                                        <span class="badge bg-danger">لغو شده</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-calendar-times fa-4x text-muted mb-3"></i>
+                    <h4 class="text-muted">هیچ سفارشی در این ماه ثبت نشده است</h4>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-boxes me-2"></i>مصرف مواد اولیه
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if monthly_consumption %}
+                <div class="list-group list-group-flush">
+                    {% for material_name, consumed, unit_cost in monthly_consumption %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span>{{ material_name }}</span>
+                            <span class="badge bg-warning text-dark">
+                                {{ "{:,.0f}".format(consumed|abs) }} گرم
+                            </span>
+                        </div>
+                        <small class="text-muted">
+                            هزینه: {{ "{:,.0f}".format((consumed|abs) * unit_cost) }} تومان
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center">
+                    <i class="fas fa-info-circle me-2"></i>
+                    هیچ مصرفی در این ماه ثبت نشده است
+                </p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Monthly Trends -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-line me-2"></i>روند ماهانه
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyTrendChart" width="300" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Daily Orders Trend -->
+{% if monthly_orders %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-area me-2"></i>روند سفارشات روزانه در ماه
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="dailyTrendChart" width="800" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Create cost distribution chart
+    const costCtx = document.getElementById('costDistributionChart').getContext('2d');
+    new Chart(costCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['سود خالص', 'هزینه مواد اولیه', 'هزینه‌های عملیاتی'],
+            datasets: [{
+                data: [
+                    {{ profit }},
+                    {{ material_costs }},
+                    {{ overhead_costs }}
+                ],
+                backgroundColor: [
+                    'rgba(40, 167, 69, 0.8)',
+                    'rgba(255, 193, 7, 0.8)',
+                    'rgba(23, 162, 184, 0.8)'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Create monthly trend chart
+    const trendCtx = document.getElementById('monthlyTrendChart').getContext('2d');
+    
+    // Calculate weekly data from actual orders
+    const weeklyData = [0, 0, 0, 0]; // 4 weeks
+    {% if monthly_orders %}
+        {% for order in monthly_orders %}
+            const orderDate = new Date('{{ order.created_at.strftime("%Y-%m-%d") }}');
+            const weekOfMonth = Math.floor((orderDate.getDate() - 1) / 7);
+            if (weekOfMonth >= 0 && weekOfMonth < 4) {
+                weeklyData[weekOfMonth] += {{ order.total_amount }};
+            }
+        {% endfor %}
+    {% endif %}
+    
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: ['هفته 1', 'هفته 2', 'هفته 3', 'هفته 4'],
+            datasets: [{
+                label: 'فروش (هزار تومان)',
+                data: weeklyData.map(value => value / 1000),
+                borderColor: 'rgba(139, 69, 19, 1)',
+                backgroundColor: 'rgba(139, 69, 19, 0.1)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'فروش (هزار تومان)'
+                    }
+                }
+            }
+        }
+    });
+    
+    {% if monthly_orders %}
+    // Create daily trend chart
+    const dailyCtx = document.getElementById('dailyTrendChart').getContext('2d');
+    
+    // Group orders by day
+    const dailyData = {};
+    {% for order in monthly_orders %}
+        const day = '{{ order.created_at.strftime("%Y-%m-%d") }}';
+        if (!dailyData[day]) {
+            dailyData[day] = 0;
+        }
+        dailyData[day] += {{ order.total_amount }};
+    {% endfor %}
+    
+    new Chart(dailyCtx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(dailyData),
+            datasets: [{
+                label: 'فروش روزانه (هزار تومان)',
+                data: Object.values(dailyData).map(value => value / 1000),
+                backgroundColor: 'rgba(139, 69, 19, 0.8)',
+                borderColor: 'rgba(139, 69, 19, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'فروش (هزار تومان)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'تاریخ'
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}
