@@ -123,7 +123,7 @@
                         <tbody>
                             {% for order in daily_orders %}
                             <tr>
-                                <td>{{ order.created_at.strftime('%H:%M') }}</td>
+                                <td>{{ order.created_at|jformat('%H:%M') }}</td>
                                 <td><strong>{{ order.invoice_number }}</strong></td>
                                 <td>
                                     {% if order.customer_name %}

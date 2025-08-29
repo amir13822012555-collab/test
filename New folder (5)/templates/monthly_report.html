@@ -163,7 +163,7 @@
                         <tbody>
                             {% for order in monthly_orders %}
                             <tr>
-                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>{{ order.created_at|jformat('%Y-%m-%d') }}</td>
                                 <td><strong>{{ order.invoice_number }}</strong></td>
                                 <td>
                                     {% if order.customer_name %}

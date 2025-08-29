@@ -47,7 +47,7 @@
                                 {{ 'ماهانه' if cost.period == 'monthly' else 'روزانه' }}
                             </span>
                         </td>
-                        <td>{{ cost.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ cost.created_at|jformat('%Y-%m-%d') }}</td>
                         <td>
                             <div class="btn-group" role="group">
                                 <button type="button" class="btn btn-sm btn-outline-info" 
