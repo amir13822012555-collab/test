@@ -1,7 +1,16 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta, date
-from persiantools.jdatetime import JalaliDateTime
+try:
+    from persiantools.jdatetime import JalaliDateTime  # Preferred
+    _JALALI_PROVIDER = 'persiantools'
+except Exception:
+    JalaliDateTime = None
+    try:
+        import jdatetime as _jdatetime  # Fallback
+        _JALALI_PROVIDER = 'jdatetime'
+    except Exception:
+        _JALALI_PROVIDER = None
 import json
 from decimal import Decimal
 
@@ -83,14 +92,29 @@ def jformat_filter(value, fmt='%Y/%m/%d %H:%M'):
     if not value:
         return ''
     try:
-        if isinstance(value, datetime):
-            jdt = JalaliDateTime.from_gregorian(datetime=value)
-        elif isinstance(value, date):
-            jdt = JalaliDateTime.from_gregorian(date=value)
+        if _JALALI_PROVIDER == 'persiantools' and JalaliDateTime is not None:
+            if isinstance(value, datetime):
+                jdt = JalaliDateTime.from_gregorian(datetime=value)
+            elif isinstance(value, date):
+                jdt = JalaliDateTime.from_gregorian(date=value)
+            else:
+                return str(value)
+            return jdt.strftime(fmt)
+        elif _JALALI_PROVIDER == 'jdatetime':
+            if isinstance(value, datetime):
+                jdt = _jdatetime.datetime.fromgregorian(datetime=value)
+            elif isinstance(value, date):
+                jdt = _jdatetime.date.fromgregorian(date=value)
+            else:
+                return str(value)
+            return jdt.strftime(fmt)
         else:
+            # No Jalali provider available; fall back to Gregorian formatting
+            if isinstance(value, (datetime, date)):
+                return value.strftime(fmt)
             return str(value)
-        return jdt.strftime(fmt)
     except Exception:
+        # On any formatting error, return empty to avoid breaking templates
         return ''
 
 @app.template_filter('convert_to_grams')
